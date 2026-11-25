@@ -1,34 +1,60 @@
 import json
+import os
 import sys
 import datetime
+import urllib.request
+import urllib.parse
 from pathlib import Path
-from scholarly import scholarly
 
 SCHOLAR_ID = "HGBJ7qkAAAAJ"
 OUT = Path(__file__).resolve().parent.parent / "data" / "scholar.json"
 
+api_key = os.environ.get("SERPAPI_KEY")
+if not api_key:
+    print("SERPAPI_KEY not set. Keeping previous data.")
+    sys.exit(0)
+
+params = urllib.parse.urlencode({
+    "engine": "google_scholar_author",
+    "author_id": SCHOLAR_ID,
+    "hl": "en",
+    "api_key": api_key,
+})
+
 try:
-    author = scholarly.search_author_id(SCHOLAR_ID)
-    author = scholarly.fill(author, sections=["basics", "indices", "counts"])
+    with urllib.request.urlopen(f"https://serpapi.com/search.json?{params}", timeout=60) as r:
+        res = json.load(r)
 except Exception as e:
-    print(f"Cannot obtain data from Google Scholar: {e}")
+    print(f"Cannot obtain data from SerpApi: {e}")
     print("Keeping previous data.")
     sys.exit(0)
 
+if "error" in res:
+    print(f"SerpApi error: {res['error']}")
+    print("Keeping previous data.")
+    sys.exit(0)
+
+cited = res.get("cited_by", {})
+
+def metric(name):
+    for row in cited.get("table", []):
+        if name in row:
+            return row[name].get("all", 0)
+    return 0
+
 per_year = [
-    {"year": int(y), "citations": int(c)}
-    for y, c in sorted(author.get("cites_per_year", {}).items())
+    {"year": int(g["year"]), "citations": int(g["citations"])}
+    for g in cited.get("graph", [])
 ]
 
-# Si la respuesta viene vacía, no sobrescribimos los datos buenos
 if not per_year:
-    print("Empty response from Google Scholar. Using previous data.")
+    print("Empty response. Keeping previous data.")
     sys.exit(0)
 
 data = {
-    "total_citations": author.get("citedby", 0),
-    "h_index": author.get("hindex", 0),
-    "i10_index": author.get("i10index", 0),
+    "total_citations": metric("citations"),
+    "h_index": metric("h_index"),
+    "i10_index": metric("i10_index"),
     "per_year": per_year,
     "updated": datetime.date.today().isoformat(),
     "profile_url": f"https://scholar.google.com/citations?user={SCHOLAR_ID}",
