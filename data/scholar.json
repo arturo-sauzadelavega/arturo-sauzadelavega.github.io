@@ -1,6 +1,6 @@
 {
-  "total_citations": 174,
-  "h_index": 7,
+  "total_citations": 177,
+  "h_index": 8,
   "i10_index": 6,
   "per_year": [
     {
@@ -37,9 +37,9 @@
     },
     {
       "year": 2026,
-      "citations": 47
+      "citations": 50
     }
   ],
-  "updated": "2026-11-29",
+  "updated": "2026-12-21",
   "profile_url": "https://scholar.google.com/citations?user=HGBJ7qkAAAAJ"
 }
